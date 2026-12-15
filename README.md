@@ -1,5 +1,7 @@
 # DevLens
 
+[![CI](https://github.com/Ansht23/devlens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ansht23/devlens/actions/workflows/ci.yml) · [Changelog](CHANGELOG.md) · [Roadmap](https://github.com/Ansht23/devlens/milestones)
+
 [Explore DevLens](https://devlens-ansht23.vercel.app) · [Compare Next.js and React](https://devlens-ansht23.vercel.app/?repo=vercel%2Fnext.js&view=Compare&vs=react%2Freact)
 
 A public GitHub repository explorer built with Next.js, TypeScript and Neon PostgreSQL.
@@ -18,6 +20,31 @@ Search a GitHub username to browse the 60 most recently pushed public repositori
 - Neon stores cached reports, profile results and watchlists. A random browser cookie identifies your watchlist. Clearing your cookies loses access.
 - GitHub's public API has shared request limits. Cached results last 30 minutes. Manual sync has a three-minute cooldown. Bundled examples in lib/examples.json include their collection times and load without an upstream request. Choose Sync to request updated data. If GitHub is unavailable, previously saved snapshots are labeled.
 - Share links describe the selected repository and view. They show the latest available snapshot, not a permanent archive.
+
+## Compare repository language shares
+
+Open **Compare** and scroll to **Language mix**. Read the two columns across a row to see how much of each codebase uses the same language.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A[Repository selector] --> B[Next.js /api/data]
+  B --> C[(Neon snapshot cache)]
+  B --> D[Bundled examples]
+  B --> E[GitHub public API]
+  E --> C
+  B --> F[Two snapshots]
+  F --> G[Language shares in the browser]
+```
+
+A large repository could dominate a chart based on raw bytes. The [comparison function](lib/compare.ts) divides each language's bytes by that repository's own total. It takes the union of the two language lists and sorts by the larger share, then by name.
+
+A missing language in a measured repository counts as zero. A missing total gets a dash because a percentage would be undefined. Comparing existing snapshots avoids another GitHub request, though the snapshots may have been collected at different times.
+
+## Verification
+
+[GitHub Actions](https://github.com/Ansht23/devlens/actions/workflows/ci.yml) builds the application on Node.js 24, starts the production server and runs the tests against a fresh PostgreSQL 17 service. Checks run on pull requests, pushes to main and every Sunday. The workflow uses no production credentials.
 
 ## Run it locally
 
