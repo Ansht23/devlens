@@ -396,6 +396,16 @@ h2 {
   border-radius: 4px;
   aspect-ratio: 1;
 }
+.language-heading {
+  margin-top: 32px;
+}
+.share-bar {
+  display: block;
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 4px;
+  background: currentColor;
+}
 .entry,
 .comparison {
   border-top: 1px solid var(--edge);

@@ -21,6 +21,7 @@ import {
   Activity,
 } from "lucide-react";
 import type { Snapshot } from "../lib/github";
+import { compareLanguages } from "../lib/compare";
 const presets = [
   "vercel/next.js",
   "react/react",
@@ -733,6 +734,41 @@ export default function Home() {
                         </span>
                       </div>
                     ))}
+                    <h2 className="language-heading">Language mix</h2>
+                    <p>
+                      Share of code bytes in each repository. A dash means no
+                      language data.
+                    </p>
+                    <div className="comparison">
+                      <b>Language</b>
+                      <b>{d.name}</b>
+                      <b>{other.data.name}</b>
+                    </div>
+                    {compareLanguages(d.languages, other.data.languages).map(
+                      (row) => (
+                        <div key={row.name} className="comparison">
+                          <span>{row.name}</span>
+                          {[row.left, row.right].map((pct, i) => (
+                            <span key={i}>
+                              {pct === null ? (
+                                "—"
+                              ) : (
+                                <>
+                                  {pct > 0 && pct < 0.1
+                                    ? "<0.1"
+                                    : pct.toFixed(1)}
+                                  %
+                                  <i
+                                    className="share-bar"
+                                    style={{ width: pct + "%" }}
+                                  />
+                                </>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      ),
+                    )}
                     <p>
                       Second source · {other.source} · {date(other.data.at)}{" "}
                       {other.warning}
