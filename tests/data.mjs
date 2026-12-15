@@ -42,3 +42,20 @@ test("Load snapshots, persist watchlist and isolate visitors", async () => {
     [],
   );
 });
+
+test("Comparison loads both snapshots and retains the first when the second is invalid", async () => {
+  const api = visitor();
+  const ok = await api({
+    action: "repo",
+    repo: "vercel/next.js",
+    vs: "react/react",
+  });
+  assert.equal(ok.comparison.data.name, "react/react");
+  const partial = await api({
+    action: "repo",
+    repo: "vercel/next.js",
+    vs: "?",
+  });
+  assert.equal(partial.data.name, "vercel/next.js");
+  assert.equal(partial.comparison, null);
+});

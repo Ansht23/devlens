@@ -31,11 +31,11 @@ const presets = [
 ];
 const tabs = [
   "Overview",
+  "Compare",
+  "Report",
   "Commits",
   "Pull requests",
   "README",
-  "Compare",
-  "Report",
 ];
 const colors = [
   "#b8ee76",
@@ -177,6 +177,7 @@ function Languages({ d }: { d: Snapshot }) {
   );
 }
 function Heat({ d }: { d: Snapshot }) {
+  const [active, selectDay] = useState(90);
   const count = new Map<string, number>();
   d.commits.forEach((c) => {
     const k = c.at.slice(0, 10);
@@ -193,10 +194,42 @@ function Heat({ d }: { d: Snapshot }) {
         Sampled commits in the last 13 weeks · {date(dates[0])} – {date(d.at)}
       </p>
       <div className="heat">
-        {dates.map((k) => {
+        {dates.map((k, i) => {
           const n = count.get(k) || 0;
           return (
-            <span
+            <button
+              type="button"
+              aria-label={k + " · " + n + " sampled commits"}
+              aria-pressed={active === i}
+              tabIndex={active === i ? 0 : -1}
+              onFocus={() => selectDay(i)}
+              onClick={() => selectDay(i)}
+              onMouseEnter={(e) => {
+                if (
+                  !e.currentTarget.parentElement?.contains(
+                    document.activeElement,
+                  )
+                )
+                  selectDay(i);
+              }}
+              onKeyDown={(e) => {
+                const delta = (
+                  {
+                    ArrowUp: -1,
+                    ArrowDown: 1,
+                    ArrowRight: 7,
+                    ArrowLeft: -7,
+                  } as Record<string, number>
+                )[e.key];
+                if (!delta) return;
+                e.preventDefault();
+                const j = Math.min(90, Math.max(0, i + delta));
+                (
+                  e.currentTarget.parentElement?.children[
+                    j
+                  ] as HTMLButtonElement
+                )?.focus();
+              }}
               title={k + " · " + n + " commits"}
               key={k}
               style={{
@@ -208,6 +241,17 @@ function Heat({ d }: { d: Snapshot }) {
           );
         })}
       </div>
+      <output className="dayCount">
+        {dates[active]} · {count.get(dates[active]) || 0} sampled commits
+      </output>
+      <input
+        type="range"
+        aria-label="Inspect activity by day"
+        min="0"
+        max="90"
+        value={active}
+        onChange={(e) => selectDay(Number(e.target.value))}
+      />
       <p>
         Oldest to newest, top to bottom in each column. Only the latest 100
         commits are sampled.
@@ -414,7 +458,12 @@ export default function Home() {
         results(repos);
         return;
       }
-      const r = await call({ action: "repo", repo, force });
+      const r = await call({
+        action: "repo",
+        repo,
+        force,
+        vs: section === "Compare" ? vs : "",
+      });
       set(r);
       save(r.saved);
       search("");
@@ -425,7 +474,11 @@ export default function Home() {
       url(r.data.name, section, vs);
       if (vs && section === "Compare") {
         pick(vs);
-        compare(await call({ action: "repo", repo: vs }));
+        compare(r.comparison || undefined);
+        if (!r.comparison)
+          fail(
+            "Second repository unavailable. Check its name and try Compare again.",
+          );
       }
     });
   }
@@ -514,7 +567,19 @@ export default function Home() {
             </button>
           ))}
         </div>
-        {busy && (
+        {!d && !error && !profile && (
+          <div
+            className="loadingReport"
+            role="status"
+            aria-label="Loading repository"
+          >
+            <div />
+            <div />
+            <div />
+            <div />
+          </div>
+        )}
+        {busy && d && (
           <div className="busy" role="status">
             Loading…
           </div>
@@ -642,6 +707,9 @@ export default function Home() {
                         </button>
                       </div>
                     </div>
+                    <p className="reportDate">
+                      {d.name} · {date(d.at)} · UTC
+                    </p>
                     <p>{summary(d)}</p>
                   </article>
                 )}
@@ -734,6 +802,88 @@ export default function Home() {
                         </span>
                       </div>
                     ))}
+                    <button
+                      className="button"
+                      onClick={() => {
+                        const clean = (s: string) =>
+                          s.replaceAll("|", "&#124;").replace(/[\r\n]/g, " ");
+                        const rows = compareLanguages(
+                          d.languages,
+                          other.data.languages,
+                        );
+                        const pct = (n: number | null) =>
+                          n === null ? "—" : n.toFixed(2) + "%";
+                        const body = [
+                          "# Repository comparison",
+                          "",
+                          ...[d, other.data].map(
+                            (x) =>
+                              "- [" +
+                              x.name +
+                              "](https://github.com/" +
+                              x.name +
+                              ") · " +
+                              x.at,
+                          ),
+                          "",
+                          "| Metric | " +
+                            d.name +
+                            " | " +
+                            other.data.name +
+                            " |",
+                          "|---|---:|---:|",
+                          ...[
+                            "Stars",
+                            "Forks",
+                            "Open issues + PRs",
+                            "Commits sampled",
+                            "PRs sampled",
+                            "Top language",
+                            "README words",
+                            "License",
+                          ].map(
+                            (name, i) =>
+                              "| " +
+                              name +
+                              " | " +
+                              clean(String(metrics(d)[i])) +
+                              " | " +
+                              clean(String(metrics(other.data)[i])) +
+                              " |",
+                          ),
+                          "",
+                          "## Share of code bytes",
+                          "",
+                          "| Language | " +
+                            d.name +
+                            " | " +
+                            other.data.name +
+                            " |",
+                          "|---|---:|---:|",
+                          ...rows.map(
+                            (x) =>
+                              "| " +
+                              clean(x.name) +
+                              " | " +
+                              pct(x.left) +
+                              " | " +
+                              pct(x.right) +
+                              " |",
+                          ),
+                          "",
+                          "A dash indicates unavailable language data.",
+                        ].join("\n");
+                        const a = document.createElement("a");
+                        a.href = URL.createObjectURL(
+                          new Blob([body], { type: "text/markdown" }),
+                        );
+                        a.download = "comparison.md";
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                      }}
+                    >
+                      <FileDown /> Export comparison
+                    </button>
                     <h2 className="language-heading">Language mix</h2>
                     <p>
                       Share of code bytes in each repository. A dash means no

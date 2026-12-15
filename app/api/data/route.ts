@@ -128,6 +128,20 @@ async function run(req: Request) {
     return reply({ saved: await saved() });
   }
   check(b.action === "repo");
+  if (b.vs) {
+    const secondary = async () => {
+      const other = parseRepo(str(b.vs, 180));
+      check(other, "Check the second repository name.");
+      if (other === name) throw new Bad("Choose a different repository.");
+      return repo(other, false);
+    };
+    const [primary, comparison, bookmarks] = await Promise.all([
+      repo(name, b.force === true),
+      secondary().catch(() => null),
+      saved(),
+    ]);
+    return reply({ ...primary, comparison, saved: bookmarks });
+  }
   const result = await repo(name, b.force === true);
   return reply({ ...result, saved: await saved() });
 }
